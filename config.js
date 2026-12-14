@@ -5,6 +5,7 @@ window.LETTER_CONFIG = {
 };
 window.SUGAR = {
   artRoot:'proof/web/',
+  artRoots:{display:'proof/display/',thumb:'proof/thumb/'},
   artFiles:{93:'93.gif'},
   covers:[10,3,16,68],
   groups:[
