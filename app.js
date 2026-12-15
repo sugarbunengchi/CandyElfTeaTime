@@ -19,6 +19,7 @@ const title=(en,cn)=>`<div class="page-title"><div class="script">${en}</div><h1
 const round=(name,label,attrs='')=>`<button class="round" type="button" title="${label}" aria-label="${label}" ${attrs}>${icon(name)}</button>`;
 const navLink=(id,txt)=>`<a class="primary" href="#${id}">${txt}${icon('arrow-right')}</a>`;
 let current='',cover=0,look=0,lookPic=0,group=-1,grid=read('grid','album'),dispose=null,intro,toastId,viewerList=[],viewerPos=0,muted=true,audio=null,filterAfterClose=false;
+let bgm=null,musicWanted=true,musicNoticeShown=false;
 function toast(txt){const w=$('#whisper');w.textContent=txt;w.classList.add('appear');clearTimeout(toastId);toastId=setTimeout(()=>w.classList.remove('appear'),2300)}
 function burst(target,count=8){
   if(reduced()||!target)return;
@@ -45,12 +46,46 @@ function letter(reward=false){
   note.innerHTML=`${round('x','合上信纸','data-dismiss')}<article class="letter"><div class="letterhead">${sticker(prize?'s78':'s73')}<span class="script">Dear friend,</span></div><div class="paper-lines">${prize?`<p>你把全部都吃完了！还在玩我的蝴蝶结，我全部都看见了！</p><p>小精灵本来想把那张糖纸收回来，但是那只蝴蝶好像很喜欢你耶。那就让它跟你回去吧！</p><p>下次再见！小精灵会给你关于幸福的魔法祝福！</p>`:`<p>你找到这封信啦。</p><p>我现在正在去糖果屋的小路上呀，故意每走几步就悄悄丢下一颗糖果，想要给你带路。然后突然想起来，我们的步子大小好像不太一样呀！</p><p>要是没看见糖也没有关系哦，会有戴着粉色蝴蝶结的小兔子给你指路。</p><p>我在桌边等你哦💗</p>`}</div><p class="sign">砂糖 <span class="script">Sugar</span></p>${prize?'<button class="textlink" data-dismiss>把信收好 '+icon('heart-fill')+'</button>':navLink('tea','去赴茶会')}</article>`;
   if(!note.open)note.showModal();if(!reduced())gsap.fromTo(note,{y:18,rotation:-2,opacity:.4},{y:0,opacity:1,rotation:0,duration:.42,ease:'power2.out',clearProps:'transform,opacity'});chime(2);
 }
+function closeMusicCard(){const c=$('#music-card');if(c&&!c.hidden){c.hidden=true;const b=$('#music');if(b)b.setAttribute('aria-expanded','false')}}
+function syncMusic(){
+  const playing=!!bgm&&!bgm.paused,b=$('#music'),t=$('#bgm-toggle');
+  if(b){b.setAttribute('aria-pressed',String(playing));const credit=cfg.music?`${cfg.music.title} · 原作者：${cfg.music.author}`:'';b.title=`背景音乐${playing?'：播放中':'：点击查看'}${credit?' · '+credit:''}`;b.setAttribute('aria-label',b.title)}
+  if(t)t.innerHTML=icon(playing?'pause-fill':'play-fill')+`<span>${playing?'暂停音乐':'播放音乐'}</span>`;
+  document.body.classList.toggle('music-on',playing);
+}
+function tryMusic(showNotice=true){
+  if(!bgm||!musicWanted||!bgm.paused)return;
+  let p;try{p=bgm.play()}catch{return}
+  if(p&&p.catch)p.catch(()=>{
+    if(showNotice&&!musicNoticeShown){musicNoticeShown=true;setTimeout(()=>toast('轻点页面，背景音乐就会响起。'),650)}
+  });
+}
+function initMusic(){
+  const m=cfg.music||{},card=$('#music-card');if(!m.src||!card)return;
+  bgm=document.createElement('audio');bgm.id='bgm';bgm.src=local(m.src);bgm.loop=true;bgm.preload='auto';
+  bgm.volume=Math.min(1,Math.max(0,Number(read('bgm-volume',.55))||.55));
+  bgm.addEventListener('play',syncMusic);bgm.addEventListener('pause',syncMusic);bgm.addEventListener('volumechange',syncMusic);document.body.appendChild(bgm);
+  card.innerHTML=`<div class="music-head"><span class="tiny">BGM · 茶会</span>${round('x','收起音乐面板','id="music-close"')}</div><div class="music-disc" aria-hidden="true">${icon('music-notes')}</div><h2>${m.title}</h2><p class="music-by">原作者：${m.author}</p><div class="music-row"><button class="primary music-play" id="bgm-toggle">${icon('play-fill')}<span>播放音乐</span></button><label class="music-vol"><span>音量</span><input id="bgm-volume" type="range" min="0" max="1" step="0.01" value="${bgm.volume}" aria-label="背景音乐音量"></label></div><p class="music-note">默认打开自动播放；如果浏览器暂时没有允许，轻点页面任意处就会响起。</p>`;
+  $('#music-close').onclick=closeMusicCard;
+  $('#bgm-toggle').onclick=()=>{
+    if(!bgm)return;
+    if(bgm.paused){musicWanted=true;tryMusic()}else{musicWanted=false;bgm.pause()}
+  };
+  $('#bgm-volume').oninput=e=>{if(bgm)bgm.volume=Number(e.target.value);save('bgm-volume',Number(e.target.value))};
+  $('#music').onclick=()=>{const open=card.hidden;card.hidden=!open;$('#music').setAttribute('aria-expanded',String(open))};
+  const resume=()=>{if(musicWanted&&bgm.paused)tryMusic()};
+  ['pointerdown','touchstart','keydown'].forEach(ev=>document.addEventListener(ev,resume,{capture:true,passive:true}));
+  document.addEventListener('pointerdown',e=>{if(!card.hidden&&!e.target.closest('#music-card,#music'))closeMusicCard()},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMusicCard()});
+  syncMusic();tryMusic();window.addEventListener('load',()=>{if(bgm.paused&&musicWanted)tryMusic(false)});
+}
 function chrome(){
-  mast.innerHTML=`<div class="head-inner"><a href="#home" class="brand" aria-label="砂糖的糖果森林首页">${sticker('s73')}<span>Sugar<small>CANDY FOREST</small></span></a><nav aria-label="画册目录">${pages.map(([id,label,ic])=>`<a href="#${id}" data-route="${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav><div class="utilities">${round('envelope','拆开来信','id="mail"')}${round('speaker-slash','开启互动音效','id="sound" aria-pressed="false"')}</div></div><div class="lace-edge"></div>`;
+  mast.innerHTML=`<div class="head-inner"><a href="#home" class="brand" aria-label="砂糖的糖果森林首页">${sticker('s73')}<span>Sugar<small>CANDY FOREST</small></span></a><nav aria-label="画册目录">${pages.map(([id,label,ic])=>`<a href="#${id}" data-route="${id}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav><div class="utilities">${round('envelope','拆开来信','id="mail"')}${round('music-notes','背景音乐','id="music" aria-pressed="false" aria-expanded="false" aria-controls="music-card"')}${round('speaker-slash','开启互动音效','id="sound" aria-pressed="false"')}</div></div><div class="lace-edge"></div><div id="music-card" role="dialog" aria-label="背景音乐" hidden></div>`;
   $('#mail').onclick=()=>letter();
   $('#sound').onclick=e=>{const b=e.currentTarget;
     if(!audio){try{audio=new (window.AudioContext||window.webkitAudioContext)()}catch{toast('当前浏览器暂时不能播放提示音。');return}}
     muted=!muted;b.setAttribute('aria-pressed',!muted);b.innerHTML=icon(muted?'speaker-slash':'music-notes');b.title=muted?'开启互动音效':'关闭互动音效';b.setAttribute('aria-label',b.title);toast(muted?'互动音效已关闭。':'互动音效已开启。');chime(1)};
+  initMusic();
 }
 function home(){
  const decorations=['star-four-fill','sparkle','heart-fill','star-four-fill','sparkle','heart','butterfly-fill','star-four-fill','star-four-fill'];
@@ -109,7 +144,7 @@ reader.onclose=()=>{reader.classList.remove('zoomed');reader.innerHTML='';if(fil
 reader.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)&&!reader.classList.contains('zoomed')){e.preventDefault();loadPic(e.key==='ArrowLeft'?-1:1)}};
 note.onclick=e=>{if(e.target===note||e.target.closest('[data-dismiss],a'))note.close()};
 function render(){
- const page=pages.find(([id])=>id===location.hash.slice(1))||pages[0];if(dispose)dispose();dispose=null;intro?.kill();if(reader.open)reader.close();if(note.open)note.close();
+ const page=pages.find(([id])=>id===location.hash.slice(1))||pages[0];if(dispose)dispose();dispose=null;intro?.kill();if(reader.open)reader.close();if(note.open)note.close();closeMusicCard();
  current=page[0];document.body.dataset.page=current;document.title=(current==='home'?'砂糖的糖果森林':page[1]+' · 砂糖')+' ♡ Sugar';
  $$('nav a').forEach((a,i)=>{const selected=a.dataset.route===current;if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.querySelector('use').setAttribute('href','#ph-'+pages[i][2]+(selected?'-fill':''))});
  $('#whisper').classList.remove('appear');window.scrollTo(0,0);book.replaceChildren();

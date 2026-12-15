@@ -7,6 +7,7 @@ window.SUGAR = {
   artRoot:'proof/web/',
   artRoots:{display:'proof/display/',thumb:'proof/thumb/'},
   artFiles:{93:'93.gif'},
+  music:{src:'audio/tea-party-piano.mp3',title:'茶会、甜品、钢琴版本2',author:'画加ID：V822pVb8'},
   covers:[10,3,16,68],
   groups:[
     ['草莓洋装',[4,43,34,42,9,37,11,17,24,14,20,26,40,27,41,45,49,55,3,16,10]],
